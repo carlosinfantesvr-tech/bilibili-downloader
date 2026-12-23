@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 import os
+import re
 import secrets
 import shutil
 import tempfile
@@ -95,6 +96,15 @@ def is_host(url, *domains):
         host == d or host.endswith("." + d) for d in domains)
 
 
+def normalize_link(url):
+    """Drop what yt-dlp can't match: /es/-style language prefixes and the m. host."""
+    parts = urlsplit(url)
+    if parts.hostname not in ("bilibili.com", "www.bilibili.com", "m.bilibili.com"):
+        return url
+    path = re.sub(r"^/[a-z]{2}(-[A-Za-z]+)?(?=/(video|bangumi)/)", "", parts.path)
+    return parts._replace(scheme="https", netloc="www.bilibili.com", path=path).geturl()
+
+
 def resolve_link(url):
     """Return a bilibili.com URL, expanding b23.tv short links, or None."""
     if is_host(url, "b23.tv"):
@@ -105,7 +115,7 @@ def resolve_link(url):
             url = error.url
         except OSError:
             return None
-    return url if is_host(url, "bilibili.com") else None
+    return normalize_link(url) if is_host(url, "bilibili.com") else None
 
 
 def download(job, url):
